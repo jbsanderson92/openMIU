@@ -100,10 +100,10 @@ On the `MC9S12DG128`, standard 11-bit CAN IDs are stored in unpaged Block 0 left
 | `18` | `0x160` | 3–4 | CIM | Powertrain / A/C warning flags (`b0[4]`, `b0[0]`) | `00 00 00` |
 | `19` | `0x140` | 5 | CIM | Ignition / crank / battery-charging (`D+`) fault lamp | `01 00 00 00 00` |
 | `20` | **`0x108`** | 6–7 | CIM | **Tachometer, Speedometer & CEL:** `b0[0]` run, `b1:b2` RPM, `b3:b4` km/h×10, `b5[0]` MIL | `01 03 52 03 E8 00` |
-| `21` | `0x101` | 8 | Tester | Functional GMLAN diagnostic broadcast (`0x28`, `0x3E`, `0x20`) | `01 3E 00 00 00 00 00 00` |
+| `21` | `0x101` | 8 | Tester | Functional GMLAN diagnostic broadcast (`FE 01 28`, `FE 01 3E`, `FE 01 20`) | `FE 01 3E 00 00 00 00 00` |
 | `22` | `0x100` | 0 | Any | SWCAN High-Voltage Wake-Up (`HVWU`) | *(empty, DLC 0)* |
 | `23` | **`0x091`** | 4 | CIM / ESP | **ABS / EBD Warning Lamps:** `b0 & 0x0C` / `b1 & 0x13`; `b1 & 0x80` brake active | `00 00 00 00` |
-| `24` | `0x090` | 1 | SLM / ISM | Ignition switch / steering lock status | `80` |
+| `24` | `0x090` | 1 | ISM | Ignition Switch Module status *(distinct from `726 SLM`)* | `80` |
 | `25` | **`0x070`** | 2 | ACM (SDM) | **Airbag / SRS Warning Lamp** (`b0 & 0xA0`) | `00 00` |
 | `26` | **`0x060`** | 3 | CIM | **Master Ignition & Battery:** `00 00` Sleep, `00 60` On, `00 A0` Run; `b2` battery V | `00 A0 8A` |
 
@@ -137,7 +137,7 @@ On the `MC9S12DG128`, standard 11-bit CAN IDs are stored in unpaged Block 0 left
 - **Sleep:** When `0x060` returns to `00 00` (or disappears > `5 s`), **immediately stop all CAN transmissions** so I-Bus sleeps after `8 s` without draining the battery.
 
 ### 5.2 Tech 2 Diagnostics (`0x246` → `0x646` / `0x546`)
-- Respond to ISO-TP requests on `0x246` via `0x646` (`0x3E` → `0x7E`, `0x10` → `0x50`, `0x20` → `0x60`, `0x04` → `0x44`, `0x28` → `0x68`), and answer `0xA9` (`ReadDTC`) on `0x546` with **`81 00 00 00 7E`** (0 DTCs). Supporting `0xAE` (`DeviceControl`) enables Tech 2 needle-sweep and telltale tests.
+- Respond to ISO-TP requests on `0x246` via `0x646` (`0x3E` → `0x7E`, `0x10` → `0x50`, `0x20` → `0x60`, `0x04` → `0x44`, `0x28` → `0x68`), and answer `0xA9` (`ReadDTC`, `03 A9 81 10`) on `0x546` with **`81 00 00 00 7E`** (0 DTCs). Supporting `0xAE` (`DeviceControl`) enables Tech 2 needle-sweep and telltale tests.
 
 ### 5.3 Alternator Excitation & Harness Checks
 1. **Alternator `D+`/`L` Pull-Up:** Verify `~14.2V` charging with the stock MIU unplugged; if unexcited (`~12.4V`), install a `470 Ω` `1W` resistor from switched `+15` (`+12V`) to the alternator exciter pin.
@@ -228,9 +228,9 @@ static inline void openmiu_on_ibus_rx(openmiu_t *m, uint16_t id,
             }
             break;
         case 0x101u:
-            if (dlc >= 2u) {
-                if (d[1] == 0x28u) m->comm_muted = true;
-                if (d[1] == 0x20u) m->comm_muted = false;
+            if (dlc >= 3u && d[0] == 0xFEu && (d[1] & 0xF0u) == 0x00u) {
+                if (d[2] == 0x28u) m->comm_muted = true;
+                if (d[2] == 0x20u) m->comm_muted = false;
             }
             break;
         case 0x108u:
